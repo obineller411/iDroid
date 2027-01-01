@@ -1079,6 +1079,11 @@ class Host {
           uint8_t out[4096];
           int32_t r = nm.abi_call(nm.device, rq.selector, packet.data() + sizeof rq,
                                   rq.struct_in_size, out, sizeof out);
+          static uint32_t native_abi_calls = 0;
+          if (r || native_abi_calls < 24)
+            fprintf(stderr, "gpu-host: native ABI selector %u in %u -> %#x (call %u)\n",
+                    rq.selector, rq.struct_in_size, r, native_abi_calls);
+          native_abi_calls++;
           rp.result = r;
           struct_out.clear();
           if (r == 0 && rq.struct_out_max) {

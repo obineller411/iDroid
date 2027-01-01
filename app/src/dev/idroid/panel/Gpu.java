@@ -356,7 +356,11 @@ final class Gpu {
     static List<String> serviceOptions(File home, String socket, boolean restricted, boolean enableCamera) {
         List<String> options = new ArrayList<>();
         Collections.addAll(options, "--gpu", socket);
-        if (nativeMetal(home)) options.add("--nativemetal");
+        if (nativeMetal(home)) {
+            options.add("--nativemetal");
+            if (new File(home, "nativemetal-debug").isFile())
+                Collections.addAll(options, "--log", "missing,load");
+        }
         // An earlier boot may have installed the ISP. Leave its files intact.
         // IOKit omits the camera if cameracaptured cannot use the GPU.
         boolean capture = enableCamera && hasCameraProvider(home);

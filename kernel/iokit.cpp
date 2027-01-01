@@ -1041,6 +1041,8 @@ void add_virtual_services() {
   n.props.t = Value::kDict;
   n.parent = gpu_parent;
   g_nodes[gpu_parent].children.push_back(static_cast<int>(g_nodes.size()));
+  ILOG(kMissing, "GPU service %s plugin %s (native=%d)", n.name.c_str(),
+       native_metal ? "NativeAdrenoMetalV2" : "reims-graphics", native_metal ? 1 : 0);
   g_nodes.push_back(std::move(n));
 }
 
