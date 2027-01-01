@@ -82,6 +82,12 @@ fi
 # host backend that submits PM4 directly to /dev/kgsl-3d0 without Vulkan/Turnip.
 if [ -f build/gpu/nativemetal/lib/libnativemetal.so ]; then
   "$STRIP" -o "$O/lib/arm64-v8a/libnativemetal.so" build/gpu/nativemetal/lib/libnativemetal.so
+  # The guest-side NativeAdrenoMetalV2 Metal plugin (arm64e iOS bundle, built with Xcode).
+  if [ -d gpu/nativemetal-bundle/NativeAdrenoMetalV2.bundle ]; then
+    mkdir -p "$O/assets/gpu-nativemetal"
+    cp -R gpu/nativemetal-bundle/NativeAdrenoMetalV2.bundle "$O/assets/gpu-nativemetal/"
+    : > "$O/assets/gpu-nativemetal/NativeAdrenoMetal.publish"
+  fi
 fi
 # The firmware's preparation on the device (tools/fwprep, Go with cgo for LZFSE): what the
 # app's first-run guide runs after the download (app/src/.../FirmwareInstall.java).

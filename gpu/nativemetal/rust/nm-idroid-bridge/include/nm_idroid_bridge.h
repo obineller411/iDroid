@@ -53,6 +53,12 @@ int nm_idroid_wait_fence(NmIdroidDevice *dev, uint64_t fence_value, uint64_t tim
 /* Read the latest retired timestamp of this context. */
 uint64_t nm_idroid_retired_timestamp(NmIdroidDevice *dev);
 
+/* NativeAdrenoABI v2 user-client method dispatch (selectors 1..=21).
+ * `in_bytes`/`out_bytes` are the raw IOKit struct-method payloads; returns an IOReturn. */
+int32_t nm_idroid_abi_call(NmIdroidDevice *dev, uint32_t selector,
+                           const uint8_t *in_bytes, size_t in_len,
+                           uint8_t *out_bytes, size_t out_cap);
+
 #ifdef __cplusplus
 }
 #endif

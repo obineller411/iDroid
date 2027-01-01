@@ -166,6 +166,12 @@ enum Op : uint32_t {
   // alignment, size_alignment, rt_tile_bytes, rt_header_bytes). Older hosts return
   // kIOReturnUnsupported. Of no client.
   kSurfacePlaneLayout = 25,
+  // NativeAdrenoABI v2 struct-method relay (selector in[0], struct_in_size bytes after the
+  // request; reply's struct bytes are struct_out, out[0] the IOReturn). Used only when the
+  // guest's accelerator is NativeAdreno (--nativemetal).
+  kNativeMethod = 26,
+  // Size in bytes of the KGSL BO whose gpuobj id is in[0], for IOConnectMapMemory64.
+  kNativeMapSize = 27,
 };
 inline constexpr uint64_t kOpenOneWay = 1u;
 inline constexpr uint64_t kOpenShmRpc = 2u;

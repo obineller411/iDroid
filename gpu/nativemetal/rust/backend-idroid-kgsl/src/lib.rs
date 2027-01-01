@@ -570,6 +570,122 @@ impl IdroidKgslBackend {
         Err(IdroidKgslError::UnsupportedPlatform)
     }
 
+    /// Allocate a raw KGSL GPU object for the NativeAdrenoABI v2 user-client bridge.
+    /// Returns `(gpuobj_id, gpu_va, mmapsize)`. No `USE_CPU_MAP`: `mmap_gpuobj` uses
+    /// `id << 12` and gives a shared CPU view of the exact same pages.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub fn abi_alloc_bo(&self, bytes: u64) -> Result<(u32, u64, u64), IdroidKgslError> {
+        let aligned = ((bytes.max(1) + ADRENO740_PAGE_BYTES as u64 - 1)
+            / ADRENO740_PAGE_BYTES as u64)
+            * ADRENO740_PAGE_BYTES as u64;
+        let flags = kgsl_cachemode(KGSL_CACHEMODE_UNCACHED) | kgsl_memalign(12);
+        let (id, iova, mmapsize, ptr) = self.alloc_raw_gpuobj(aligned, flags)?;
+        let _ = unsafe { raw::munmap_gpuobj(ptr, mmapsize as usize) };
+        Ok((id, iova, mmapsize))
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub fn abi_free_bo(&self, gpuobj_id: u32) -> Result<(), IdroidKgslError> {
+        self.free_raw_gpuobj(gpuobj_id, None, 0)
+    }
+
+    /// Submit PM4 IBs that already live in KGSL GPU objects (NativeAdrenoABI
+    /// Method 5/19/21 carries handles, not inline command words).
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub fn abi_submit_ibs(
+        &mut self,
+        ibs: &[(u32, u64, u64)],
+        objlist: &[(u32, u64, u64)],
+    ) -> Result<u64, IdroidKgslError> {
+        if ibs.is_empty() || ibs.len() > 128 {
+            return Err(IdroidKgslError::InvalidArgument("ib_count out of range 1..=128"));
+        }
+        let raw = self.fd.as_raw_fd();
+        let mut cmds: Vec<KgslCommandObject> = Vec::with_capacity(ibs.len());
+        let mut objs: Vec<KgslCommandObject> = Vec::with_capacity(objlist.len() + ibs.len());
+        let mut seen: BTreeMap<u32, usize> = BTreeMap::new();
+        for &(id, gpuaddr, size) in objlist {
+            if id == 0 || gpuaddr == 0 || size == 0 {
+                continue;
+            }
+            if let Some(&idx) = seen.get(&id) {
+                objs[idx].size = objs[idx].size.max(size);
+            } else {
+                seen.insert(id, objs.len());
+                objs.push(KgslCommandObject {
+                    offset: 0,
+                    gpuaddr,
+                    size,
+                    flags: KGSL_OBJLIST_MEMOBJ,
+                    id,
+                });
+            }
+        }
+        for &(id, gpuaddr, bytes) in ibs {
+            if id == 0 || gpuaddr == 0 || bytes == 0 {
+                continue;
+            }
+            if let Some(&idx) = seen.get(&id) {
+                objs[idx].size = objs[idx].size.max(bytes);
+            } else {
+                seen.insert(id, objs.len());
+                objs.push(KgslCommandObject {
+                    offset: 0,
+                    gpuaddr,
+                    size: bytes,
+                    flags: KGSL_OBJLIST_MEMOBJ,
+                    id,
+                });
+            }
+            cmds.push(KgslCommandObject {
+                offset: 0,
+                gpuaddr,
+                size: bytes,
+                flags: KGSL_CMDLIST_IB,
+                id,
+            });
+        }
+        if cmds.is_empty() {
+            return Err(IdroidKgslError::InvalidArgument("all IBs empty"));
+        }
+        let mut submit = KgslGpuCommand {
+            flags: 0,
+            cmdbase: cmds.as_ptr() as u64,
+            cmdsize: size_of::<KgslCommandObject>() as u32,
+            numcmds: cmds.len() as u32,
+            objbase: objs.as_ptr() as u64,
+            objsize: size_of::<KgslCommandObject>() as u32,
+            numobjs: objs.len() as u32,
+            synclist: 0,
+            syncsize: 0,
+            numsyncs: 0,
+            context_id: self.context_id,
+            timestamp: 0,
+        };
+        unsafe { raw::ioctl_ptr(raw, IOCTL_KGSL_GPU_COMMAND, &mut submit) }?;
+        self.last_timestamp = submit.timestamp;
+        Ok(u64::from(submit.timestamp))
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    pub fn abi_alloc_bo(&self, _bytes: u64) -> Result<(u32, u64, u64), IdroidKgslError> {
+        Err(IdroidKgslError::UnsupportedPlatform)
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    pub fn abi_free_bo(&self, _gpuobj_id: u32) -> Result<(), IdroidKgslError> {
+        Err(IdroidKgslError::UnsupportedPlatform)
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    pub fn abi_submit_ibs(
+        &mut self,
+        _ibs: &[(u32, u64, u64)],
+        _objlist: &[(u32, u64, u64)],
+    ) -> Result<u64, IdroidKgslError> {
+        Err(IdroidKgslError::UnsupportedPlatform)
+    }
+
     #[cfg(any(target_os = "linux", target_os = "android"))]
     pub fn read_retired_timestamp(&self) -> Result<u32, IdroidKgslError> {
         let mut ts = KgslCmdstreamReadtimestampCtxtid {

@@ -32,6 +32,7 @@ using SubmitBatchFn = int (*)(void*, const uint8_t*, size_t, SubmitResult*);
 using SubmitPm4Fn = int (*)(void*, const uint32_t*, uint32_t, SubmitResult*);
 using WaitFn = int (*)(void*, uint64_t, uint64_t);
 using RetiredFn = uint64_t (*)(const void*);
+using AbiCallFn = int32_t (*)(void*, uint32_t, const uint8_t*, size_t, uint8_t*, size_t);
 
 struct Api {
   void* lib = nullptr;
@@ -45,6 +46,7 @@ struct Api {
   SubmitPm4Fn submit_pm4 = nullptr;
   WaitFn wait_fence = nullptr;
   RetiredFn retired_timestamp = nullptr;
+  AbiCallFn abi_call = nullptr;
 
   template <typename T> bool load(T& fn, const char* name) {
     fn = reinterpret_cast<T>(dlsym(lib, name));
@@ -68,7 +70,8 @@ struct Api {
         !load(submit_batch, "nm_idroid_submit_batch") ||
         !load(submit_pm4, "nm_idroid_submit_pm4") ||
         !load(wait_fence, "nm_idroid_wait_fence") ||
-        !load(retired_timestamp, "nm_idroid_retired_timestamp")) {
+        !load(retired_timestamp, "nm_idroid_retired_timestamp") ||
+        !load(abi_call, "nm_idroid_abi_call")) {
       stop();
       return false;
     }

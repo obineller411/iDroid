@@ -2148,6 +2148,7 @@ int32_t open(uint32_t type) {
     g_opens++;
     return 0;
   }
+  if (type == 0x4147u && g_native_metal) return 0;
   if ((type & 0xffff) == kIOGPUDeviceClient || (type & 0xffff) == 5) return 0;
   return kIOReturnUnsupported;
 }
@@ -2951,6 +2952,34 @@ uint32_t released_surfaces(std::span<const uint32_t> ids) {
   if (!ok || rp.result || rp.scalars_out != 1 || rp.struct_out_size ||
       (rp.out[0] >> ids.size())) return 0;
   return static_cast<uint32_t>(rp.out[0]);
+}
+
+bool g_native_metal = false;
+
+int32_t native_method(uint32_t selector, const std::string& struct_in, uint64_t struct_out_max,
+                      std::span<uint64_t> out, std::vector<uint8_t>& struct_out) {
+  if (!g_present || g_host.empty()) return kIOReturnUnsupported;
+  // backend-xnu-adreno's IOKit tunnel wraps every NativeAdrenoABI call in an 8-byte
+  // {magic 'NTNL', method} header, sent to a sandbox-admitted selector (0 here).
+  uint32_t method = selector;
+  std::string payload = struct_in;
+  if (struct_in.size() >= 8) {
+    uint32_t magic = 0;
+    memcpy(&magic, struct_in.data(), 4);
+    if (magic == 0x4e544e4cu) {
+      memcpy(&method, struct_in.data() + 4, 4);
+      payload.erase(0, 8);
+    }
+  }
+  if (method == 0xffffffffu) return 0;  // tunnel selector discovery probe
+  return host_method(method, {}, payload, struct_out_max, out, struct_out,
+                     gpulink::kNativeMethod, false);
+}
+
+uint64_t native_map_size(uint32_t mtype) {
+  uint64_t size = 0;
+  if (any_call(gpulink::kNativeMapSize, {mtype}, &size) != 0) return 0;
+  return size;
 }
 
 }  // namespace idroid::gpu

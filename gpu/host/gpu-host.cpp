@@ -1070,6 +1070,39 @@ class Host {
           munmap(mapped, map_bytes);
           goto serve_done;
         }
+        case gpulink::kNativeMethod: {
+          auto& nm = nativemetal::instance();
+          if (!nm.device || !nm.abi_call) {
+            rp.result = kIOReturnUnsupported;
+            break;
+          }
+          uint8_t out[4096];
+          int32_t r = nm.abi_call(nm.device, rq.selector, packet.data() + sizeof rq,
+                                  rq.struct_in_size, out, sizeof out);
+          rp.result = r;
+          struct_out.clear();
+          if (r == 0 && rq.struct_out_max) {
+            size_t n = std::min<size_t>(rq.struct_out_max, sizeof out);
+            struct_out.assign(out, out + n);
+          }
+          break;
+        }
+        case gpulink::kNativeMapSize: {
+          auto& nm = nativemetal::instance();
+          uint8_t in[8], out[16];
+          if (!nm.device || !nm.abi_call || rq.scalars_in < 1 || !rq.in[0]) {
+            rp.result = kIOReturnUnsupported;
+            break;
+          }
+          memcpy(in, &rq.in[0], 8);
+          int32_t r = nm.abi_call(nm.device, 13 /* BO_CPU_MAP */, in, 8, out, sizeof out);
+          rp.result = r;
+          rp.scalars_out = 1;
+          uint64_t size = 0;
+          if (r == 0) memcpy(&size, out + 8, 8);
+          rp.out[0] = size;
+          break;
+        }
         default:
           rp.result = kIOReturnUnsupported;
       }

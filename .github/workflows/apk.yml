@@ -320,6 +320,8 @@ jobs:
             grep -q "lib/arm64-v8a/$lib\$" build/apk-contents.txt ||
               { echo "::error::APK has no lib/arm64-v8a/$lib"; exit 1; }
           done
+          grep -q "assets/gpu-nativemetal/NativeAdrenoMetalV2.bundle/NativeAdrenoMetalV2\$" build/apk-contents.txt ||
+            { echo "::error::APK has no NativeAdrenoMetalV2 guest bundle"; exit 1; }
           for asset in assets/daemons/idroid-daemon assets/daemons-tv/idroid-daemon \
                        assets/hooks-ios/launchdhook-idroid.dylib assets/hooks-ios/SystemHook-idroid.dylib \
                        assets/hooks-tvos/launchdhook-idroid.dylib assets/hooks-tvos/SystemHook-idroid.dylib; do

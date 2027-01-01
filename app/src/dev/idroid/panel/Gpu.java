@@ -40,6 +40,8 @@ final class Gpu {
 
     /** The Metal bundle: the phone's, the watch's, and macOS's (Contents/MacOS layout). */
     private static final String BUNDLE = "assets/gpu/reims-graphics.bundle/";
+    private static final String NM_BUNDLE = "assets/gpu-nativemetal/NativeAdrenoMetalV2.bundle/";
+    private static final String NM_PUBLISH = "assets/gpu-nativemetal/NativeAdrenoMetal.publish";
     private static final String WATCH_BUNDLE = "assets/gpu-watch/reims-graphics.bundle/";
     private static final String MAC_BUNDLE = "assets/gpu-mac/reims-graphics.bundle/";
     /** The GPU's host, as the package carries it. */
@@ -242,6 +244,22 @@ final class Gpu {
             Device device = policy.device;
             File bundleDst = new File(home, "root/System/Library/Extensions/reims-graphics.bundle");
             String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE : device == Device.MAC ? MAC_BUNDLE : BUNDLE;
+            final boolean useNativeMetal = nativeMetal(home);
+            if (useNativeMetal && !device.tvos() && device != Device.VISION) {
+                File nmDst = new File(home, "root/System/Library/Extensions/NativeAdrenoMetalV2.bundle");
+                if (!installBundle(c, NM_BUNDLE, nmDst)) return Launch.NONE;
+                File marker = new File(nmDst.getParentFile(), "NativeAdrenoMetal.publish");
+                if (!marker.isFile()) {
+                    try (java.io.InputStream in = c.getAssets().open(NM_PUBLISH)) {
+                        java.io.FileOutputStream out = new java.io.FileOutputStream(marker);
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        out.close();
+                        GuestFiles.chmod(marker);
+                    }
+                }
+            }
             if (device.tvos() || device == Device.VISION) {
                 if (!installConvertedBundle(c, device, dir, bundleDst)) return Launch.NONE;
             } else if (!installBundle(c, bundleAsset, bundleDst)) {
@@ -266,6 +284,7 @@ final class Gpu {
                 // host's options (-v, --trace: a line for each command buffer), after
                 // the driver's, so that they can change them. Production boots omit -v.
                 List<String> cmd = a.command(libs, host, policy.turnip);
+                if (useNativeMetal) cmd.add("--nativemetal");
                 if (device == Device.VISION) Collections.addAll(cmd,
                         "--env", "IDROID_SHARED_TEXTURES=1",
                         "--env", "IDROID_VISION_MONO=1");
@@ -339,6 +358,7 @@ final class Gpu {
     static List<String> serviceOptions(File home, String socket, boolean restricted, boolean enableCamera) {
         List<String> options = new ArrayList<>();
         Collections.addAll(options, "--gpu", socket);
+        if (nativeMetal(home)) options.add("--nativemetal");
         // An earlier boot may have installed the ISP. Leave its files intact.
         // IOKit omits the camera if cameracaptured cannot use the GPU.
         boolean capture = enableCamera && hasCameraProvider(home);
@@ -638,6 +658,11 @@ final class Gpu {
 
     static List<String> hostFlags(File home) {
         return Kernel.lines(new File(home, "gpu-host.args"));
+    }
+
+    /** NativeMetal is the GPU path unless a `disable-native-metal` file opts out. */
+    static boolean nativeMetal(File home) {
+        return home == null || !new File(home, "disable-native-metal").exists();
     }
 
     static boolean preferTurnip(File home, String stamp, Device device) {

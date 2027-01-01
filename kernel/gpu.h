@@ -207,5 +207,13 @@ SurfacePlaneLayout surface_plane_layout();
 // camera's frames) are copies for the GPU. Called once at boot, before launchd, so that cfprefsd
 // reads it as it starts.
 void write_corevideo_alignment();
+// Set by ikernel's --nativemetal: register the NativeAdrenoABI v2 accelerator and
+// relay its user-client methods to gpu-host's libnativemetal.so instead of RgfxAccelerator.
+extern bool g_native_metal;
+// NativeAdrenoABI v2 struct-method relay (gpulink::kNativeMethod), returning an IOReturn.
+int32_t native_method(uint32_t selector, const std::string& struct_in, uint64_t struct_out_max,
+                      std::span<uint64_t> out, std::vector<uint8_t>& struct_out);
+// CPU view of a NativeAdrenoABI BO (mtype = KGSL gpuobj id): returns its byte size.
+uint64_t native_map_size(uint32_t mtype);
 
 }  // namespace idroid::gpu

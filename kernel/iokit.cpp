@@ -1023,14 +1023,15 @@ void add_virtual_services() {
     gpu_parent = static_cast<int>(g_nodes.size() - 1);
   }
   Node n;
-  n.name = n.cls = "RgfxAccelerator";
-  n.chain = {"RgfxAccelerator", "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
+  const bool native_metal = gpu::g_native_metal;
+  n.name = n.cls = native_metal ? "NativeAdreno" : "RgfxAccelerator";
+  n.chain = {n.cls, "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
              "IOAccelerator", "IOService", "IORegistryEntry", "OSObject"};
-  n.props.dict = {{"IOClass", str("RgfxAccelerator")},
+  n.props.dict = {{"IOClass", str(n.cls)},
                   {"IOProviderClass", str("IOResources")},
                   {"IOMatchCategory", str(gpu::kServiceClass)},
-                  {"MetalPluginName", str("reims-graphics")},
-                  {"MetalPluginClassName", str("RgfxMetalDevice")},
+                  {"MetalPluginName", str(native_metal ? "NativeAdrenoMetalV2" : "reims-graphics")},
+                  {"MetalPluginClassName", str(native_metal ? "NativeAdrenoMetalDevice" : "RgfxMetalDevice")},
                   {"IOGLESBundleName", str("AppleMetalGLRenderer")},
                   {"IOGLESMetalBundleName", str("AppleMetalGLRenderer")},
                   {"IOGLESDefaultUseMetal", flag(true)},
@@ -7133,6 +7134,36 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         out.u64(kFrameInfoQueueBytes);
         return true;
       }
+      if (c.type == 0x4147u && gpu::g_native_metal) {
+        // NativeAdrenoABI BO_CPU_MAP: mtype is the KGSL gpuobj id. Map the KGSL
+        // BO's shared pages directly into the guest process at a fresh VA.
+        const uint64_t size = gpu::native_map_size(mtype);
+        if (!size || size > (512ull << 20)) {
+          out.ret = kIOReturnBadArgument;
+          return true;
+        }
+        const int kfd = open("/dev/kgsl-3d0", O_RDWR | O_CLOEXEC);
+        if (kfd < 0) {
+          out.ret = kIOReturnNoDevice;
+          return true;
+        }
+        void* staged = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED,
+                            kfd, static_cast<off_t>(static_cast<uint64_t>(mtype) << 12));
+        close(kfd);
+        if (staged == MAP_FAILED) {
+          out.ret = kIOReturnNoMemory;
+          return true;
+        }
+        uint64_t addr = 0;
+        if (vm::map_staged(&addr, size, 0, 0, PROT_READ | PROT_WRITE, staged) != 0) {
+          munmap(staged, size);
+          out.ret = kIOReturnNoMemory;
+          return true;
+        }
+        out.u64(addr);
+        out.u64(size);
+        return true;
+      }
       if (mtype != 0) {
         out.ret = kIOReturnUnsupported;
         return true;
@@ -7693,8 +7724,11 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         uint64_t result[gpulink::kScalars] = {};
         std::span<uint64_t> oscal(result, scalar_out);
         std::vector<uint8_t> so;
-        int32_t r = gpu::method(cn.type, selector, inputs, inband, ool_addr && ool_out ? ool_out : inband_out,
-                                oscal, so);
+        int32_t r = (cn.type == 0x4147u && gpu::g_native_metal)
+                        ? gpu::native_method(selector, inband,
+                                             ool_addr && ool_out ? ool_out : inband_out, oscal, so)
+                        : gpu::method(cn.type, selector, inputs, inband,
+                                      ool_addr && ool_out ? ool_out : inband_out, oscal, so);
         if (r) {
           ILOG(kMissing, "GPU client %#x method %u -> %#x", cn.type, selector, r);
           out.ret = r;
