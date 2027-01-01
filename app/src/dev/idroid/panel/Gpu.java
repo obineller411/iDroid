@@ -256,7 +256,7 @@ final class Gpu {
                         int n;
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                         out.close();
-                        GuestFiles.chmod(marker);
+                        GuestFiles.chmod(marker, 0644);
                     }
                 }
             }
