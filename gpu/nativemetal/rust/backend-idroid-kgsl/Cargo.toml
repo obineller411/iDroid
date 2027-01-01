@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "backend-idroid-kgsl"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+description = "NativeMetal GpuBackendPrimitives over Qualcomm KGSL (/dev/kgsl-3d0) for iDroid"
+
+[dependencies]
+native-metal-schema = { path = "../../schema/rust" }
+metal-plan = { path = "../metal-plan" }

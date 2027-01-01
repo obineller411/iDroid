@@ -293,6 +293,11 @@ jobs:
       - name: GPU host
         run: scripts/build-gpu.sh host
 
+      - name: NativeMetal KGSL backend
+        run: |
+          rustup target add aarch64-linux-android
+          scripts/build-nativemetal.sh
+
       - name: Turnip, PanVK and libadrenotools (gpu-host --driver)
         if: steps.driver.outputs.cache-hit != 'true'
         run: |

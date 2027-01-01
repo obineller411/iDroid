@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "nm-idroid-bridge"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later"
+description = "C ABI bridge from iDroid gpu-host to NativeMetal A740 PM4 + KGSL backend"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+native-metal-schema = { path = "../../schema/rust" }
+metal-plan = { path = "../metal-plan" }
+backend-idroid-kgsl = { path = "../backend-idroid-kgsl" }

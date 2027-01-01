@@ -78,6 +78,11 @@ if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.
 else
   echo "build-apk.sh: no build/gpu: the app will draw on the CPU, where that is chosen"
 fi
+# NativeMetal Adreno 740 PM4 + KGSL backend (scripts/build-nativemetal.sh): an alternative
+# host backend that submits PM4 directly to /dev/kgsl-3d0 without Vulkan/Turnip.
+if [ -f build/gpu/nativemetal/lib/libnativemetal.so ]; then
+  "$STRIP" -o "$O/lib/arm64-v8a/libnativemetal.so" build/gpu/nativemetal/lib/libnativemetal.so
+fi
 # The firmware's preparation on the device (tools/fwprep, Go with cgo for LZFSE): what the
 # app's first-run guide runs after the download (app/src/.../FirmwareInstall.java).
 if command -v go >/dev/null; then

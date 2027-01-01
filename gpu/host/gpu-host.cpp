@@ -98,6 +98,7 @@
 #include "RgfxSharedPipelines.hpp"
 #include "RgfxSharedTextureNames.hpp"
 #include "RgfxSubmitGate.hpp"
+#include "nativemetal_backend.hpp"
 #include "RgfxUserClientABI.hpp"
 
 #include "gpu_link.h"
@@ -6006,6 +6007,7 @@ int main(int argc, char** argv) {
   int arg = 1;
   const char* relay = nullptr;
   const char* driver = nullptr;
+  const char* nativemetal_dir = nullptr;
   bool adapt = false;
   bool reader_only = false;
   uint32_t mode_width = 1170, mode_height = 2532;
@@ -6050,6 +6052,8 @@ int main(int argc, char** argv) {
       driver = argv[++arg];
     } else if (!strcmp(argv[arg], "--adapt")) {
       adapt = true;
+    } else if (!strcmp(argv[arg], "--nativemetal")) {
+      nativemetal_dir = arg + 1 < argc && argv[arg + 1][0] != '-' ? argv[++arg] : "";
     } else if (!strcmp(argv[arg], "--present-wait-ms")) {
       if (arg + 1 >= argc || !parse_wait_ms(argv[++arg], &present_wait_ms)) {
         fprintf(stderr, "gpu-host: --present-wait-ms takes a positive number of milliseconds\n");
@@ -6071,7 +6075,7 @@ int main(int argc, char** argv) {
     fprintf(stderr,
             "usage: gpu-host [-v] [--trace|--trace-draws] [--display RELAY [--mode WxH]] [--surface-ram MiB] [--no-batch]\n"
             "                [--trace-frames] [--trace-pipelines] [--no-frame-hint] [--no-guest-work-hint]\n"
-            "                [--driver DIR] [--adapt] [--present-wait-ms MS] SOCKET\n"
+            "                [--driver DIR] [--adapt] [--nativemetal [DIR]] [--present-wait-ms MS] SOCKET\n"
             "  SOCKET           \"@name\" is a socket in the abstract namespace\n"
             "  --surface-ram N  the IOSurfaces' memory, which the GPU uses in place: N MiB (1024; 0: none,\n"
             "                   every surface is copied)\n"
@@ -6092,6 +6096,7 @@ int main(int argc, char** argv) {
             "  --driver DIR     Vulkan through the driver in DIR (libvulkan_freedreno.so) in place of the\n"
             "                   device's own, by libidroid_vulkan.so beside this program\n"
             "  --adapt          show Vulkan 1.1 and 1.2 drivers to the runtime as 1.3\n"
+            "  --nativemetal [DIR] load libnativemetal.so (NativeMetal A740 PM4 + KGSL backend)\n"
             "  --present-wait-ms MS  how long a present waits for its picture before it goes on without it:\n"
             "                   default 50 (250 for PanVK); IDROID_PRESENT_WAIT_MS overrides the default\n"
             "  --display RELAY  the panel's pictures go to the app as the GPU's buffers; RELAY is the\n"
@@ -6112,6 +6117,8 @@ int main(int argc, char** argv) {
   }
   const char* path = argv[arg];
   if ((driver || adapt || extension_filter_requested()) && !use_driver(driver, adapt)) return 1;
+  if (nativemetal_dir &&
+      !nativemetal::instance().start(nativemetal_dir[0] ? nativemetal_dir : nullptr)) return 1;
   signal(SIGPIPE, SIG_IGN);
   sockaddr_un addr = {};
   addr.sun_family = AF_UNIX;
