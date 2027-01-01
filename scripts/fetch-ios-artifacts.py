@@ -86,7 +86,9 @@ def main():
             dest = mapped_dest(info.filename)
             if dest is None:
                 continue
-            entries.append((dest, z.read(info.filename)))
+            # The workflow extracts ios.tar with `tar -xf ... -C build`, so the
+            # archive's entries are relative to build/, not to the repo root.
+            entries.append((dest.removeprefix("build/"), z.read(info.filename)))
 
     # Sanity check: any file scripts/build-apk.sh requires must be present.
     required = [
@@ -117,7 +119,7 @@ def main():
         "build/guest-location/idroid-location-mac",
     ]
     names = {d for d, _ in entries}
-    missing = [r for r in required if r not in names]
+    missing = [r for r in required if r.removeprefix("build/") not in names]
     if missing:
         raise SystemExit("fetch-ios-artifacts: missing from release APK: " + ", ".join(missing))
 
