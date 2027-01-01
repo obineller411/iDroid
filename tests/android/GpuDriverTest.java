@@ -629,18 +629,21 @@ public class GpuDriverTest {
             checkHostIsolation(log);
             checkDriverModeStamp(home, driver, log);
             String socket = Gpu.newSocket(false);
-            List<String> expected = new java.util.ArrayList<>(Arrays.asList(
-                    "--gpu", socket, "--gpu-only", "MercuryPosterExtension",
+            List<String> base = Gpu.nativeMetal(home)
+                    ? Arrays.asList("--gpu", socket, "--nativemetal")
+                    : Arrays.asList("--gpu", socket);
+            List<String> expected = new java.util.ArrayList<>(base);
+            expected.addAll(Arrays.asList("--gpu-only", "MercuryPosterExtension",
                     "--gpu-only", "CollectionsPoster"));
             if (!Gpu.serviceOptions(home, socket, true, true).equals(expected)) throw new AssertionError("no ISP");
-            List<String> noCapture = Arrays.asList("--gpu", socket,
-                    "--gpu-not", "cameracaptured");
+            List<String> noCapture = new java.util.ArrayList<>(base);
+            noCapture.addAll(Arrays.asList("--gpu-not", "cameracaptured"));
             if (!Gpu.serviceOptions(home, socket, false, true).equals(noCapture)) throw new AssertionError("no ISP, full");
             Files.createDirectories(isp.getParentFile().toPath());
             Files.createFile(isp.toPath());
             if (!Gpu.serviceOptions(home, socket, true, false).equals(expected)) throw new AssertionError("off, restricted");
             if (!Gpu.serviceOptions(home, socket, false, false).equals(noCapture)) throw new AssertionError("off, full");
-            if (!Gpu.serviceOptions(home, socket, false, true).equals(Arrays.asList("--gpu", socket)))
+            if (!Gpu.serviceOptions(home, socket, false, true).equals(base))
                 throw new AssertionError("on again, full");
             expected.addAll(Arrays.asList("--gpu-only", "cameracaptured"));
             if (!Gpu.serviceOptions(home, socket, true, true).equals(expected)) throw new AssertionError("ISP preview");
