@@ -1027,7 +1027,7 @@ void add_virtual_services() {
   n.name = n.cls = native_metal ? "NativeAdreno" : "RgfxAccelerator";
   n.chain = {n.cls, "IOGPU", gpu::kServiceClass, "IOGraphicsAccelerator2",
              "IOAccelerator", "IOService", "IORegistryEntry", "OSObject"};
-  n.props.dict = {{"IOClass", str(n.cls)},
+  n.props.dict = {{"IOClass", str(n.cls.c_str())},
                   {"IOProviderClass", str("IOResources")},
                   {"IOMatchCategory", str(gpu::kServiceClass)},
                   {"MetalPluginName", str(native_metal ? "NativeAdrenoMetalV2" : "reims-graphics")},
