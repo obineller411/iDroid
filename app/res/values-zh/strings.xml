@@ -309,6 +309,8 @@
     <string name="settings_turnip_ubwc_hint">启用 UBWC 和标志提示</string>
     <string name="settings_turnip_ubwc">启用 UBWC</string>
     <string name="settings_turnip_sysmem">系统内存回退模式</string>
+    <string name="settings_native_metal">NativeMetal（KGSL/PM4）</string>
+    <string name="settings_native_metal_help">绕过 Vulkan/Turnip，通过 /dev/kgsl-3d0 直接向 Adreno 740 提交 PM4。关闭则回退到 Metal→Vulkan 路径。</string>
     <string name="settings_performance">性能浮层</string>
     <string name="settings_feedback">反馈问题</string>
     <string name="feedback_prefill">使用以下信息打开问题表单</string>

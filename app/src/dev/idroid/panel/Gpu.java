@@ -250,14 +250,12 @@ final class Gpu {
                 if (!installBundle(c, NM_BUNDLE, nmDst)) return Launch.NONE;
                 File marker = new File(nmDst.getParentFile(), "NativeAdrenoMetal.publish");
                 if (!marker.isFile()) {
-                    try (java.io.InputStream in = c.getAssets().open(NM_PUBLISH)) {
-                        java.io.FileOutputStream out = new java.io.FileOutputStream(marker);
-                        byte[] buf = new byte[4096];
-                        int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                        out.close();
-                        GuestFiles.chmod(marker, 0644);
+                    // A zero-length asset can fail to open on some Android builds; the guest
+                    // plugin only checks that this sibling marker exists.
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(marker)) {
+                        out.write('1');
                     }
+                    GuestFiles.chmod(marker, 0644);
                 }
             }
             if (device.tvos() || device == Device.VISION) {
@@ -663,6 +661,18 @@ final class Gpu {
     /** NativeMetal is the GPU path unless a `disable-native-metal` file opts out. */
     static boolean nativeMetal(File home) {
         return home == null || !new File(home, "disable-native-metal").exists();
+    }
+
+    /** Called by the graphics settings switch; takes effect on the next boot. */
+    static void setNativeMetal(Context c, boolean on) {
+        File marker = new File(Kernel.home(c), "disable-native-metal");
+        if (on) marker.delete();
+        else {
+            try {
+                marker.createNewFile();
+            } catch (IOException ignored) {
+            }
+        }
     }
 
     static boolean preferTurnip(File home, String stamp, Device device) {

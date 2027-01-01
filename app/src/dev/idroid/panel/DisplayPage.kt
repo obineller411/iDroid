@@ -271,12 +271,17 @@ internal class DisplayPage(a: SettingsActivity) : SettingsPage(a) {
         val driver = drivers.indexOf(Gpu.DriverMode.current(a)).coerceAtLeast(0)
         add(Section(
             header = text(R.string.settings_advanced_graphics),
+            footer = text(R.string.settings_native_metal_help),
             items = listOf(
                 ChoiceItem(
                     text(R.string.settings_gpu_driver), text(drivers[driver].label),
                     { drivers.map { Option(text(it.label)) } }, driver,
                     keywords = "gpu driver vulkan adreno mali mesa turnip panvk 骁龙 显卡 驱动",
                 ) { drivers[it].save(a); a.changed() },
+                SwitchItem(
+                    text(R.string.settings_native_metal), Gpu.nativeMetal(Kernel.home(a)),
+                    "nativemetal native metal kgsl pm4 adreno 原生 显卡 渲染",
+                ) { Gpu.setNativeMetal(a, it); a.changed() },
             ),
         ))
         if (!Gpu.carriesTurnip(a)) return

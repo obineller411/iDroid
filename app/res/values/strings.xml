@@ -313,6 +313,8 @@
     <string name="settings_turnip_ubwc_hint">UBWC On + Flag Hint</string>
     <string name="settings_turnip_ubwc">UBWC On</string>
     <string name="settings_turnip_sysmem">Sysmem Fallback</string>
+    <string name="settings_native_metal">NativeMetal (KGSL/PM4)</string>
+    <string name="settings_native_metal_help">Direct Adreno 740 PM4 submission through /dev/kgsl-3d0, without Vulkan/Turnip. Turn off to fall back to the Metal-to-Vulkan path.</string>
     <string name="settings_performance">Performance overlay</string>
     <string name="settings_feedback">Report a problem</string>
     <string name="feedback_prefill">Open bug report with these details</string>
